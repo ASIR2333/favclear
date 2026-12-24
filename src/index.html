@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>吃灰清仓 FavClear · 技术验证</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="star" aria-hidden="true">★</span>
+      <div>
+        <h1>吃灰清仓 <span>FavClear</span></h1>
+        <p>收藏夹在吃灰？清掉它。— Tauri 技术验证版</p>
+      </div>
+    </div>
+    <div class="mini-stats">
+      <div><strong id="stat-total">0</strong><small>已收集</small></div>
+      <div><strong id="stat-state">未开始</strong><small>收集状态</small></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="step">
+      <div class="step-head"><span>STEP 01</span><h2>登录并打开收藏页</h2><p>登录只在 B站官方页完成</p></div>
+      <div class="row">
+        <button id="btn-login" class="primary">打开B站登录页</button>
+        <input id="fav-url" type="url" spellcheck="false"
+          placeholder="粘贴你的收藏夹链接，如 https://space.bilibili.com/你的UID/favlist" />
+        <button id="btn-fav">打开我的收藏页</button>
+      </div>
+      <p class="hint">先扫码登录，再在收集窗口里进到你的收藏夹页面（或把收藏夹链接粘贴到上面打开）。登录态只存在本机，关掉重开免登录。</p>
+    </section>
+
+    <section class="step">
+      <div class="step-head"><span>STEP 02</span><h2>自动收集</h2><p>慢速滚动 · 边滚边收 · 自动判定到底</p></div>
+      <div class="row">
+        <button id="btn-start" class="primary">开始收集</button>
+        <button id="btn-stop">停止</button>
+        <button id="btn-clear" class="ghost">清空列表</button>
+      </div>
+      <pre id="log" aria-live="polite"></pre>
+    </section>
+
+    <section class="step">
+      <div class="step-head"><span>STEP 03</span><h2>收集结果</h2><p id="result-note">去重后的条目会出现在这里</p></div>
+      <ul id="items" class="items"></ul>
+      <p id="empty" class="empty">还没有条目。打开收藏页后点「开始收集」。</p>
+    </section>
+  </main>
+
+  <footer>
+    技术验证版：验证官方页登录、登录态持久化、注入脚本滚动收集、数据回传主窗口。
+    登录只在 B站官方页完成，本程序不接触你的密码；收集到的数据只显示在本窗口，不上传任何服务器。
+  </footer>
+
+  <script src="main.js"></script>
+</body>
+</html>
