@@ -1,0 +1,115 @@
+name: build-android
+
+# 安卓 APK（debug 签名，可直接安装）：gen/android 不入库，每次 CI 里 init 生成。
+# release 版需要签名密钥，后续再接。
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
+
+      - name: Setup Android NDK
+        id: ndk
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r26d
+          local-cache: true
+
+      - name: Install Rust stable (Android targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Generate placeholder icon (1024px, pure python)
+        run: |
+          python3 - <<'PYEOF'
+          import os, struct, zlib
+          S = 1024
+          # 深蓝底 + 黄色五角星（点在多边形内判定）
+          pts = [(0.5,0.12),(0.62,0.38),(0.9,0.4),(0.68,0.58),(0.76,0.86),
+                 (0.5,0.7),(0.24,0.86),(0.32,0.58),(0.1,0.4),(0.38,0.38)]
+          def inside(x, y):
+              c = False
+              j = len(pts) - 1
+              for i in range(len(pts)):
+                  xi, yi = pts[i]; xj, yj = pts[j]
+                  if (yi > y) != (yj > y) and x < (xj - xi) * (y - yi) / (yj - yi) + xi:
+                      c = not c
+                  j = i
+              return c
+          raw = bytearray()
+          for yy in range(S):
+              raw.append(0)
+              fy = yy / S
+              for xx in range(S):
+                  raw += bytes((245,197,66)) if inside(xx / S, fy) else bytes((18,32,64))
+          def chunk(t, d):
+              return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+          png = (b'\x89PNG\r\n\x1a\n'
+                 + chunk(b'IHDR', struct.pack('>IIBBBBB', S, S, 8, 2, 0, 0, 0))
+                 + chunk(b'IDAT', zlib.compress(bytes(raw), 6))
+                 + chunk(b'IEND', b''))
+          os.makedirs('src-tauri/icons', exist_ok=True)
+          open('src-tauri/icons/icon.png', 'wb').write(png)
+          print('icon.png', len(png), 'bytes')
+          PYEOF
+
+      - name: Initialize Android project
+        run: npx tauri android init --ci
+        env:
+          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+
+      - name: Generate app icons
+        run: npx tauri icon src-tauri/icons/icon.png
+
+      - name: Build APK (debug-signed, arm64)
+        run: npx tauri android build --apk --debug --target aarch64
+        env:
+          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+          CI: true
+
+      - name: Locate and rename APK
+        run: |
+          find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print
+          APK=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
+          cp "$APK" favclear-android-debug.apk
+          ls -lh favclear-android-debug.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: favclear-android-apk
+          path: favclear-android-debug.apk
+          if-no-files-found: error
