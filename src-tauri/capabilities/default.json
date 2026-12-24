@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "主窗口权限：core 默认 + 打开 B站链接/唤起 B站 App（opener 限定域名与 bilibili 协议）。",
+  "description": "主窗口权限：core 默认 + 打开 B站/抖音链接与唤起 App（opener 限定域名与协议）。",
   "windows": [
     "main"
   ],
@@ -21,6 +21,15 @@
         },
         {
           "url": "https://space.bilibili.com/*"
+        },
+        {
+          "url": "snssdk1128://*"
+        },
+        {
+          "url": "https://www.douyin.com/*"
+        },
+        {
+          "url": "https://v.douyin.com/*"
         }
       ]
     }
