@@ -332,13 +332,21 @@ fn open_video(bvid: String) -> Result<Value, String> {
         return Err("无效的视频编号".to_string());
     }
     let url = format!("https://www.bilibili.com/video/{bvid}");
+    // 安卓/iOS 不走 shell，前端用 opener 插件唤起 B站 App（bilibili://），失败兜底网页
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    return Ok(json!({ "ok": true, "url": url, "appUrl": format!("bilibili://video/{bvid}") }));
     #[cfg(target_os = "windows")]
     let result = std::process::Command::new("cmd")
         .args(["/C", "start", "", &url])
         .spawn();
     #[cfg(target_os = "macos")]
     let result = std::process::Command::new("open").arg(&url).spawn();
-    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    #[cfg(all(
+        not(target_os = "windows"),
+        not(target_os = "macos"),
+        not(target_os = "android"),
+        not(target_os = "ios")
+    ))]
     let result = std::process::Command::new("xdg-open").arg(&url).spawn();
     result.map_err(|e| format!("打开浏览器失败: {e}"))?;
     Ok(json!({ "ok": true, "url": url }))
@@ -361,10 +369,19 @@ fn load_state(app: AppHandle) -> Result<Value, String> {
     }
 }
 
+/// 前端据此区分桌面/移动布局（安卓隐藏自定义标题栏、现在看唤起 App）。
+#[tauri::command]
+fn platform() -> Value {
+    json!({ "os": std::env::consts::OS })
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
+            platform,
             qr_start,
             qr_poll,
             session_status,
