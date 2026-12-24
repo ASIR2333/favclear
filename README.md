@@ -22,7 +22,7 @@ FavClear 不帮你收藏更多，它逼你把已经收藏的看完、留好、�
 ## 隐私与安全
 
 - 扫码走 **B站官方登录**，FavClear 不接触你的账号密码，也没有账号密码输入框
-- 登录态（会话 Cookie）只存在你这台电脑的应用数据目录里，退出登录即清除
+- 登录态（会话 Cookie）只存在你这台设备的应用数据目录里，退出登录即清除
 - 收藏数据和处理记录只存本地，没有服务器、没有账号系统、不上传任何数据
 - 只读取你的收藏夹列表和条目信息，不会修改、删除你 B站 里的任何收藏
 
@@ -31,6 +31,10 @@ FavClear 不帮你收藏更多，它逼你把已经收藏的看完、留好、�
 从 [GitHub Actions](https://github.com/ASIR2333/favclear/actions) 最新一次成功构建的运行详情页下载 `favclear-spike-windows` 安装包（artifact 名沿用早期命名），解压后运行安装程序。
 
 安装包未做代码签名，Windows SmartScreen 可能弹出「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」即可。
+
+### 安卓 APK
+
+从 [GitHub Actions](https://github.com/ASIR2333/favclear/actions) 的 `build-android` 运行详情页下载 `favclear-android-apk`（debug 签名版，可直接安装；安装时系统可能提示允许安装未知来源应用）。安卓版与桌面版功能相同：扫码登录时点「在 B站 App 中打开登录链接」确认，「现在看」唤起 B站 App。
 
 ## 开发
 
@@ -42,7 +46,7 @@ npm run dev    # 开发运行（需要 Rust 工具链）
 npm run build  # 打包 Windows 安装程序
 ```
 
-推送到 `main` 分支后，GitHub Actions 会自动在 Windows 上构建安装包。
+推送到 `main` 分支后，GitHub Actions 会自动构建 Windows 安装包与安卓 APK（debug 签名）。
 
 ## 说明
 
