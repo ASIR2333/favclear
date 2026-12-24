@@ -1,0 +1,1 @@
+{"$schema":"../gen/schemas/desktop-schema.json","description":"只给主窗口 core 权限。收集窗口（label=collector）加载的是 bilibili.com 远程站点，刻意不出现在这里、也不配 remote 白名单——远程页拿不到任何 Tauri IPC 权限，数据回传只走 Rust 侧 eval_with_callback 轮询。","identifier":"default","permissions":["core:default"],"windows":["main"]}
