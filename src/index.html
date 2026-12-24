@@ -3,57 +3,160 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>吃灰清仓 FavClear · 技术验证</title>
+  <title>吃灰清仓 FavClear</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
+  <!-- 自定义标题栏：与界面同色融合，可拖拽、双击最大化 -->
+  <div class="titlebar" data-tauri-drag-region>
+    <div class="titlebar-brand" data-tauri-drag-region>
       <span class="star" aria-hidden="true">★</span>
-      <div>
-        <h1>吃灰清仓 <span>FavClear</span></h1>
-        <p>收藏夹在吃灰？清掉它。— Tauri 技术验证版</p>
+      <span class="titlebar-name" data-tauri-drag-region>吃灰清仓 <b>FavClear</b></span>
+    </div>
+    <div class="titlebar-actions">
+      <button id="win-min" class="win-btn" title="最小化" aria-label="最小化">
+        <svg width="11" height="11" viewBox="0 0 11 11"><rect x="0" y="5" width="11" height="1" fill="currentColor"/></svg>
+      </button>
+      <button id="win-max" class="win-btn" title="最大化 / 还原" aria-label="最大化或还原">
+        <svg width="11" height="11" viewBox="0 0 11 11"><rect x="0.5" y="0.5" width="10" height="10" fill="none" stroke="currentColor"/></svg>
+      </button>
+      <button id="win-close" class="win-btn win-close" title="关闭" aria-label="关闭">
+        <svg width="11" height="11" viewBox="0 0 11 11"><path d="M0 0 L11 11 M11 0 L0 11" stroke="currentColor" stroke-width="1.1"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="scroll">
+    <header class="hero">
+      <div class="hero-left">
+        <h1>收藏夹在吃灰？<br />清掉它。</h1>
+        <p class="hero-sub">每周只推 3 条，超过 30 天没打开的必须做决定：现在看、再留 30 天、或删掉。</p>
+      </div>
+      <div class="hero-stats">
+        <div class="stat">
+          <div class="stat-num"><span id="stat-unprocessed">0</span><small> / 30 未处理</small></div>
+          <div class="bar"><div id="cap-bar" class="bar-fill"></div></div>
+          <div id="cap-note" class="stat-note">未处理上限 30 条，超了先清仓再收藏</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num"><span id="stat-rate">0%</span><small> 打开率</small></div>
+          <div class="stat-note" id="stat-opened">已打开 0 / 共 0 条</div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- STEP 01 导入 -->
+      <section class="step">
+        <div class="step-head">
+          <span class="step-no">STEP 01</span>
+          <h2>导入收藏</h2>
+          <span class="step-hint">登录账号直接获取，或粘贴链接</span>
+        </div>
+
+        <div class="card" id="login-card">
+          <div id="login-out">
+            <div class="card-title">扫码登录 B站账号 <span class="tag">推荐</span></div>
+            <p class="card-text">登录后直接列出你的全部收藏夹，包括私密的，不用找链接、不用改公开。扫码走 B站官方登录，FavClear 不接触你的密码；登录态只存在这台电脑上，可随时退出清除。</p>
+            <button id="btn-login" class="btn btn-primary">扫码登录 B站账号</button>
+            <div id="qr-box" class="qr-box hidden">
+              <div id="qr-svg" class="qr-svg"></div>
+              <div class="qr-side">
+                <div id="qr-status" class="qr-status">等待扫码…</div>
+                <p class="card-text">用 B站 App 扫一扫，确认登录。</p>
+                <div class="row">
+                  <button id="btn-qr-refresh" class="btn btn-ghost">重新获取二维码</button>
+                  <button id="btn-qr-cancel" class="btn btn-text">取消</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="login-in" class="hidden">
+            <div class="user-row">
+              <img id="user-face" class="user-face" alt="" referrerpolicy="no-referrer" />
+              <div class="user-meta">
+                <div id="user-name" class="user-name"></div>
+                <div class="card-text">已登录，收藏夹在下面，勾选即可导入。</div>
+              </div>
+              <button id="btn-logout" class="btn btn-ghost">退出登录</button>
+            </div>
+          </div>
+          <div id="folders-box" class="hidden">
+            <div class="folders-head">
+              <span>你的收藏夹</span>
+              <label class="check-all"><input type="checkbox" id="folders-all" /> 全选合并</label>
+            </div>
+            <div id="folders-list" class="folders-list"></div>
+            <button id="btn-import-folders" class="btn btn-primary" disabled>导入选中的收藏夹</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">粘贴链接 / 输入 UID</div>
+          <p class="card-text">未登录只能查公开收藏夹。粘贴收藏夹链接直接导入，或输入 UID 列出公开收藏夹。</p>
+          <div class="row row-input">
+            <input id="link-input" class="input" type="text" placeholder="粘贴 B站收藏夹链接，或输入 UID" />
+            <button id="btn-link" class="btn btn-dark">获取</button>
+          </div>
+          <div id="link-folders" class="folders-list"></div>
+        </div>
+        <div id="import-status" class="status-line"></div>
+      </section>
+
+      <!-- STEP 02 收集 -->
+      <section class="step" id="step-collect">
+        <div class="step-head">
+          <span class="step-no">STEP 02</span>
+          <h2>自动收集</h2>
+          <span class="step-hint">分页拉取、去重、跳过失效条目</span>
+        </div>
+        <div class="card">
+          <div id="collect-empty" class="empty">导入后这里显示收集进度。</div>
+          <div id="collect-body" class="hidden">
+            <div class="collect-num"><span id="collect-count">0</span><small> 条已收集</small></div>
+            <div class="bar"><div id="collect-bar" class="bar-fill green"></div></div>
+            <div id="collect-note" class="stat-note"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 03 整理 -->
+      <section class="step" id="step-organize">
+        <div class="step-head">
+          <span class="step-no">STEP 03</span>
+          <h2>清仓整理</h2>
+          <span class="step-hint">本周 3 条先看，吃灰的做决定</span>
+        </div>
+        <div id="organize-empty" class="card empty">还没有收藏。先在上面登录或粘贴链接导入。</div>
+        <div id="organize-body" class="hidden">
+          <div id="cat-chips" class="chips"></div>
+          <h3 class="sub-head">本周 3 条</h3>
+          <div id="weekly-list" class="item-list"></div>
+          <h3 class="sub-head">清仓队列 <span id="queue-count" class="sub-count"></span></h3>
+          <p class="card-text">按吃灰天数从久到新排。没有「以后再说」：现在看、再留 30 天、或删掉。</p>
+          <div id="queue-list" class="item-list"></div>
+          <h3 class="sub-head">已处理</h3>
+          <div id="done-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        吃灰清仓 FavClear · 数据只存在这台电脑 · 扫码走 B站官方登录，不接触密码 · 抖音收藏后续支持
+      </footer>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <div id="modal-mask" class="modal-mask hidden">
+    <div class="modal">
+      <div class="modal-title" id="modal-title"></div>
+      <p class="card-text" id="modal-text"></p>
+      <div class="row modal-actions">
+        <button id="modal-cancel" class="btn btn-ghost">取消</button>
+        <button id="modal-ok" class="btn btn-primary">确定</button>
       </div>
     </div>
-    <div class="mini-stats">
-      <div><strong id="stat-total">0</strong><small>已收集</small></div>
-      <div><strong id="stat-state">未开始</strong><small>收集状态</small></div>
-    </div>
-  </header>
-
-  <main>
-    <section class="step">
-      <div class="step-head"><span>STEP 01</span><h2>登录并打开收藏页</h2><p>登录只在 B站官方页完成</p></div>
-      <div class="row">
-        <button id="btn-login" class="primary">打开B站登录页</button>
-        <input id="fav-url" type="url" spellcheck="false"
-          placeholder="粘贴你的收藏夹链接，如 https://space.bilibili.com/你的UID/favlist" />
-        <button id="btn-fav">打开我的收藏页</button>
-      </div>
-      <p class="hint">先扫码登录，再在收集窗口里进到你的收藏夹页面（或把收藏夹链接粘贴到上面打开）。登录态只存在本机，关掉重开免登录。</p>
-    </section>
-
-    <section class="step">
-      <div class="step-head"><span>STEP 02</span><h2>自动收集</h2><p>慢速滚动 · 边滚边收 · 自动判定到底</p></div>
-      <div class="row">
-        <button id="btn-start" class="primary">开始收集</button>
-        <button id="btn-stop">停止</button>
-        <button id="btn-clear" class="ghost">清空列表</button>
-      </div>
-      <pre id="log" aria-live="polite"></pre>
-    </section>
-
-    <section class="step">
-      <div class="step-head"><span>STEP 03</span><h2>收集结果</h2><p id="result-note">去重后的条目会出现在这里</p></div>
-      <ul id="items" class="items"></ul>
-      <p id="empty" class="empty">还没有条目。打开收藏页后点「开始收集」。</p>
-    </section>
-  </main>
-
-  <footer>
-    技术验证版：验证官方页登录、登录态持久化、注入脚本滚动收集、数据回传主窗口。
-    登录只在 B站官方页完成，本程序不接触你的密码；收集到的数据只显示在本窗口，不上传任何服务器。
-  </footer>
+  </div>
 
   <script src="main.js"></script>
 </body>
