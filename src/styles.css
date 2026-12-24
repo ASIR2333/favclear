@@ -292,3 +292,19 @@ body.mobile .scroll {
   .toast { width: calc(100vw - 32px); justify-content: center; bottom: calc(20px + env(safe-area-inset-bottom)); }
   .modal { padding: 22px 20px; }
 }
+
+/* ---------- 抖音 / AI / 分类依据 ---------- */
+.textarea { width: 100%; resize: vertical; line-height: 1.6; font-family: inherit; }
+.ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+.ai-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.ai-field .input { width: 100%; }
+select.input { appearance: auto; }
+.item-meta .basis { color: var(--muted); }
+.item-meta .src-ai { color: #6d4fc2; font-weight: 600; }
+.item-meta .platform { font-weight: 600; }
+.item-meta .platform.douyin { color: #111; }
+@media (max-width: 720px) {
+  .ai-grid { grid-template-columns: 1fr; }
+  #btn-douyin-collect, #btn-douyin-paste, #btn-ai-classify { width: 100%; }
+  .textarea { font-size: 16px; }
+}
