@@ -1,0 +1,21 @@
+[package]
+name = "favclear-spike"
+version = "0.1.0"
+description = "吃灰清仓 FavClear Tauri 技术验证"
+authors = ["Asir"]
+edition = "2021"
+
+[lib]
+name = "favclear_spike_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+# 与 tauri 主版本保持一致即可
+tauri-build = { version = "2.11", features = [] }
+
+[dependencies]
+# eval_with_callback 是 Tauri 2.11 新增的 API，所以下限锁 2.11
+tauri = { version = "2.11", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+url = "2"
