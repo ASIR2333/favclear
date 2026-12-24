@@ -334,7 +334,11 @@ fn open_video(bvid: String) -> Result<Value, String> {
     let url = format!("https://www.bilibili.com/video/{bvid}");
     // 安卓/iOS 不走 shell，前端用 opener 插件唤起 B站 App（bilibili://），失败兜底网页
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    return Ok(json!({ "ok": true, "url": url, "appUrl": format!("bilibili://video/{bvid}") }));
+    {
+        return Ok(json!({ "ok": true, "url": url, "appUrl": format!("bilibili://video/{bvid}") }));
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
     #[cfg(target_os = "windows")]
     let result = std::process::Command::new("cmd")
         .args(["/C", "start", "", &url])
@@ -350,6 +354,7 @@ fn open_video(bvid: String) -> Result<Value, String> {
     let result = std::process::Command::new("xdg-open").arg(&url).spawn();
     result.map_err(|e| format!("打开浏览器失败: {e}"))?;
     Ok(json!({ "ok": true, "url": url }))
+    }
 }
 
 /// 前端整理状态持久化（JSON 字符串存 app data）。
