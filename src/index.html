@@ -101,7 +101,57 @@
           </div>
           <div id="link-folders" class="folders-list"></div>
         </div>
+        <div class="card" id="douyin-card">
+          <div class="card-title">抖音收藏 <span class="tag">新</span></div>
+          <p class="card-text" id="douyin-hint">桌面端打开抖音官方网页，扫码登录后进入「我的收藏」，点页面右下角「开始收集」，FavClear 会慢速自动滚动收集。登录走抖音官方页面，不接触你的密码。</p>
+          <div class="row">
+            <button id="btn-douyin-collect" class="btn btn-primary">打开抖音收集窗口</button>
+            <span id="douyin-status" class="card-text" style="margin:0"></span>
+          </div>
+          <p class="card-text" style="margin-top:18px">也可以粘贴抖音分享文本导入（支持一次粘贴多条，自动识别链接、标题和 #话题）：</p>
+          <textarea id="douyin-paste" class="input textarea" rows="3" placeholder="把抖音分享口令/链接粘贴到这里，可以多条一起粘"></textarea>
+          <div class="row" style="margin-top:12px">
+            <button id="btn-douyin-paste" class="btn btn-dark">解析并导入</button>
+          </div>
+        </div>
         <div id="import-status" class="status-line"></div>
+      </section>
+
+      <!-- AI 分类（可选 · BYOK） -->
+      <section class="step" id="step-ai">
+        <div class="step-head">
+          <span class="step-no">AI</span>
+          <h2>AI 智能分类</h2>
+          <span class="step-hint">可选 · 用你自己的 API Key</span>
+        </div>
+        <div class="card">
+          <p class="card-text">默认按视频自带的<b>分区 + 标签</b>分类。不填 AI 也能用；填了之后可以让模型结合标题、分区、标签重新归类。API Key 只存在这台设备的本地数据里，请求从本地直连服务商，不经过任何服务器；开源版不内置任何人的 Key。</p>
+          <div class="ai-grid">
+            <label class="ai-field"><span>服务商</span>
+              <select id="ai-provider" class="input">
+                <option value="openai">OpenAI</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="qwen">通义千问（兼容模式）</option>
+                <option value="custom">自定义 Base URL</option>
+              </select>
+            </label>
+            <label class="ai-field"><span>Base URL</span>
+              <input id="ai-base" class="input" type="text" placeholder="https://api.openai.com/v1" />
+            </label>
+            <label class="ai-field"><span>API Key（只存本地）</span>
+              <input id="ai-key" class="input" type="password" placeholder="sk-…" autocomplete="off" />
+            </label>
+            <label class="ai-field"><span>模型名</span>
+              <input id="ai-model" class="input" type="text" placeholder="gpt-4o-mini" />
+            </label>
+          </div>
+          <div class="row" style="margin-top:16px">
+            <button id="btn-ai-test" class="btn btn-ghost">测试连接</button>
+            <button id="btn-ai-classify" class="btn btn-primary">AI 智能分类全部</button>
+            <button id="btn-reclassify" class="btn btn-ghost">重新分类（补分区/标签）</button>
+            <span id="ai-status" class="card-text" style="margin:0"></span>
+          </div>
+        </div>
       </section>
 
       <!-- STEP 02 收集 -->
@@ -142,7 +192,7 @@
       </section>
 
       <footer class="foot">
-        吃灰清仓 FavClear · 数据只存在这台设备 · 扫码走 B站官方登录，不接触密码 · 抖音收藏后续支持
+        吃灰清仓 FavClear · 数据只存在这台设备 · 登录走 B站/抖音官方页面，不接触密码 · 分类依据视频自带分区与标签
       </footer>
     </main>
   </div>
