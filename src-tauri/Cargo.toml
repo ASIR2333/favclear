@@ -1,23 +1,22 @@
 [package]
-name = "favclear-spike"
-version = "0.1.0"
-description = "吃灰清仓 FavClear Tauri 技术验证"
+name = "favclear"
+version = "1.0.0"
+description = "吃灰清仓 FavClear — B站收藏夹清仓工具"
 authors = ["Asir"]
 edition = "2021"
 
 [lib]
-name = "favclear_spike_lib"
+name = "favclear_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-# tauri-build 版本号独立于 tauri 主 crate（最新 2.8.x，没有 2.11），写 "2" 即可。
-# 不要精确锁旧版（=2.6.3）：tauri 子 crate 之间是 caret 依赖，锁旧版顶层会和
-# 解析出的最新 runtime/wry/utils 混搭，build-windows #3/#4 因此失败；真锁版要靠 Cargo.lock。
+# tauri-build 版本号独立于 tauri 主 crate（最新 2.8.x，没有 2.11），写 "2" 即可
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-# eval_with_callback 是 Tauri 2.11 新增的 API，所以下限锁 2.11（范围解析到最新配套版，#2 构建成功）
+# 范围版本是已验证可构建的配置，不要精确锁旧版（子 crate 会跨 minor 混搭挂掉）
 tauri = { version = "2.11", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-url = "2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
