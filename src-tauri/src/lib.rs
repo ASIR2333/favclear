@@ -334,22 +334,22 @@ fn open_video(bvid: String) -> Result<Value, String> {
     let url = format!("https://www.bilibili.com/video/{bvid}");
     // 安卓/iOS 不走 shell，前端用 opener 插件唤起 B站 App（bilibili://），失败兜底网页
     #[cfg(any(target_os = "android", target_os = "ios"))]
-    {
-        return Ok(json!({ "ok": true, "url": url, "appUrl": format!("bilibili://video/{bvid}") }));
-    }
-    #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    {
-        #[cfg(target_os = "windows")]
-        let result = std::process::Command::new("cmd")
-            .args(["/C", "start", "", &url])
-            .spawn();
-        #[cfg(target_os = "macos")]
-        let result = std::process::Command::new("open").arg(&url).spawn();
-        #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
-        let result = std::process::Command::new("xdg-open").arg(&url).spawn();
-        result.map_err(|e| format!("打开浏览器失败: {e}"))?;
-        Ok(json!({ "ok": true, "url": url }))
-    }
+    return Ok(json!({ "ok": true, "url": url, "appUrl": format!("bilibili://video/{bvid}") }));
+    #[cfg(target_os = "windows")]
+    let result = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &url])
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let result = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(all(
+        not(target_os = "windows"),
+        not(target_os = "macos"),
+        not(target_os = "android"),
+        not(target_os = "ios")
+    ))]
+    let result = std::process::Command::new("xdg-open").arg(&url).spawn();
+    result.map_err(|e| format!("打开浏览器失败: {e}"))?;
+    Ok(json!({ "ok": true, "url": url }))
 }
 
 /// 前端整理状态持久化（JSON 字符串存 app data）。
@@ -375,6 +375,358 @@ fn platform() -> Value {
     json!({ "os": std::env::consts::OS })
 }
 
+fn valid_bvid(bvid: &str) -> bool {
+    !bvid.is_empty()
+        && bvid.len() <= 20
+        && bvid.chars().all(|c| c.is_ascii_alphanumeric())
+        && bvid.starts_with("BV")
+}
+
+/// 补取单个视频的分区（tname/tid）与自带标签。失败返回 ok:false，不阻塞导入。
+/// 并发与节流由前端控制（4 路并行调用本命令）。
+#[tauri::command]
+async fn fetch_meta(app: AppHandle, bvid: String) -> Result<Value, String> {
+    if !valid_bvid(&bvid) {
+        return Ok(json!({ "bvid": bvid, "ok": false }));
+    }
+    let cookie = session_cookie(&app);
+    let referer = format!("https://www.bilibili.com/video/{bvid}");
+    let mut tname = String::new();
+    let mut tid: i64 = 0;
+    let mut tags: Vec<String> = Vec::new();
+    let view_url = format!("https://api.bilibili.com/x/web-interface/view?bvid={bvid}");
+    if let Ok((body, _)) = get_json(&view_url, cookie.as_deref(), &referer).await {
+        if body.get("code").and_then(|v| v.as_i64()) == Some(0) {
+            tname = body
+                .pointer("/data/tname")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            tid = body.pointer("/data/tid").and_then(|v| v.as_i64()).unwrap_or(0);
+        }
+    }
+    let tag_url = format!("https://api.bilibili.com/x/tag/archive/tags?bvid={bvid}");
+    if let Ok((body, _)) = get_json(&tag_url, cookie.as_deref(), &referer).await {
+        if body.get("code").and_then(|v| v.as_i64()) == Some(0) {
+            if let Some(arr) = body.get("data").and_then(|v| v.as_array()) {
+                for t in arr {
+                    if let Some(name) = t.get("tag_name").and_then(|v| v.as_str()) {
+                        let name = name.trim();
+                        if !name.is_empty() && tags.len() < 12 {
+                            tags.push(name.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let ok = !tname.is_empty() || !tags.is_empty();
+    Ok(json!({ "bvid": bvid, "ok": ok, "tname": tname, "tid": tid, "tags": tags }))
+}
+
+/// AI 分类（BYOK）：本地直连用户配置的 OpenAI 兼容服务商，不经任何自有服务器。
+/// API Key 由前端从本地状态传入，只用于本次请求头，不落日志。
+#[tauri::command]
+async fn ai_chat(
+    base_url: String,
+    api_key: String,
+    model: String,
+    system: String,
+    user: String,
+) -> Result<Value, String> {
+    let base = base_url.trim().trim_end_matches('/');
+    let local_http = base.starts_with("http://localhost") || base.starts_with("http://127.0.0.1");
+    if !base.starts_with("https://") && !local_http {
+        return Err("Base URL 必须是 https 地址（本地服务可用 http://localhost）".to_string());
+    }
+    if api_key.trim().is_empty() {
+        return Err("还没填 API Key".to_string());
+    }
+    if model.trim().is_empty() {
+        return Err("还没填模型名".to_string());
+    }
+    let url = format!("{base}/chat/completions");
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(90))
+        .build()
+        .map_err(|e| format!("创建 HTTP 客户端失败: {e}"))?;
+    let resp = client
+        .post(&url)
+        .header("Authorization", format!("Bearer {}", api_key.trim()))
+        .header("Content-Type", "application/json")
+        .json(&json!({
+            "model": model.trim(),
+            "temperature": 0,
+            "messages": [
+                { "role": "system", "content": system },
+                { "role": "user", "content": user }
+            ]
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("请求 AI 服务商失败: {e}"))?;
+    let status = resp.status();
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("解析 AI 响应失败（HTTP {status}）: {e}"))?;
+    if !status.is_success() {
+        let msg = body
+            .pointer("/error/message")
+            .and_then(|v| v.as_str())
+            .unwrap_or("未知错误");
+        return Err(format!("AI 服务商返回 HTTP {status}：{msg}"));
+    }
+    let content = body
+        .pointer("/choices/0/message/content")
+        .and_then(|v| v.as_str())
+        .ok_or("AI 响应里没有内容")?
+        .to_string();
+    Ok(json!({ "content": content }))
+}
+
+/// 解析抖音分享链接：跟随短链跳转，尽量取标题/封面。失败不阻塞，返回已知的 id/url。
+#[tauri::command]
+async fn resolve_douyin(url: String) -> Result<Value, String> {
+    let u = url.trim();
+    let host_ok = u.starts_with("https://v.douyin.com/")
+        || u.starts_with("https://www.douyin.com/")
+        || u.starts_with("https://www.iesdouyin.com/");
+    if !host_ok {
+        return Err("只支持抖音链接（v.douyin.com / www.douyin.com）".to_string());
+    }
+    let client = reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| format!("创建 HTTP 客户端失败: {e}"))?;
+    let resp = client
+        .get(u)
+        .header("Accept", "text/html,application/xhtml+xml")
+        .send()
+        .await
+        .map_err(|e| format!("打开抖音链接失败: {e}"))?;
+    let final_url = resp.url().to_string();
+    let id = extract_douyin_id(&final_url).or_else(|| extract_douyin_id(u));
+    let html = resp.text().await.unwrap_or_default();
+    let title = og_meta(&html, "og:title").unwrap_or_default();
+    let cover = og_meta(&html, "og:image").unwrap_or_default();
+    Ok(json!({
+        "id": id.unwrap_or_default(),
+        "url": final_url,
+        "title": title,
+        "cover": cover,
+    }))
+}
+
+fn extract_douyin_id(url: &str) -> Option<String> {
+    for marker in ["/video/", "/note/", "modal_id=", "aweme_id="] {
+        if let Some(pos) = url.find(marker) {
+            let rest = &url[pos + marker.len()..];
+            let id: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+            if id.len() >= 10 {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+fn og_meta(html: &str, prop: &str) -> Option<String> {
+    let needle = format!("property=\"{prop}\"");
+    let pos = html.find(&needle)?;
+    let tail = &html[pos..];
+    let cpos = tail.find("content=\"")? + "content=\"".len();
+    let rest = &tail[cpos..];
+    let end = rest.find('"')?;
+    let v = rest[..end].trim().to_string();
+    if v.is_empty() {
+        None
+    } else {
+        Some(v.replace("&amp;", "&").replace("&quot;", "\""))
+    }
+}
+
+/// 抖音收集脚本：注入抖音官方网页，慢速自动滚动、增量收集收藏条目。
+/// 只读页面上已渲染的链接/标题/封面，不碰账号密码；验证码/登录失效停下交还用户。
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+const DOUYIN_COLLECTOR_JS: &str = r###"
+(function () {
+  if (window.__favclearDouyin) return;
+  var state = { queue: [], seen: {}, status: "idle", message: "", running: false, rounds: 0, still: 0, lastCount: 0, lastHeight: 0 };
+  function clean(s) { return (s || "").replace(/\s+/g, " ").trim(); }
+  function scan() {
+    var added = 0;
+    var links = document.querySelectorAll('a[href*="/video/"], a[href*="/note/"]');
+    links.forEach(function (a) {
+      var m = (a.getAttribute("href") || "").match(/\/(?:video|note)\/(\d{10,})/);
+      if (!m || state.seen[m[1]]) return;
+      var img = a.querySelector("img");
+      var title = clean(img && img.alt) || clean(a.innerText).slice(0, 120);
+      var card = a.closest("li") || a.parentElement;
+      if (!title && card) title = clean(card.innerText).slice(0, 120);
+      if (!title) return;
+      state.seen[m[1]] = true;
+      state.queue.push({
+        id: m[1],
+        title: title,
+        cover: img ? (img.src || "") : "",
+        url: "https://www.douyin.com/video/" + m[1]
+      });
+      added++;
+    });
+    return added;
+  }
+  function blocked() {
+    var t = document.body ? document.body.innerText : "";
+    if (/验证码|滑块|安全验证|请完成验证/.test(t)) return "页面出现验证码，已停止收集，请手动完成验证后再点开始收集";
+    if (/扫码登录|手机号登录|验证码登录/.test(t) && !document.querySelector('a[href*="/video/"]')) return "还没登录，请先扫码登录抖音，再进入收藏页点开始收集";
+    return "";
+  }
+  function scrollStep() {
+    if (!state.running) return;
+    var msg = blocked();
+    if (msg) { state.running = false; state.status = "blocked"; state.message = msg; render(); return; }
+    var added = scan();
+    var h = Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0);
+    var total = Object.keys(state.seen).length;
+    if (added === 0 && total === state.lastCount && h === state.lastHeight) state.still++;
+    else state.still = 0;
+    state.lastCount = total; state.lastHeight = h;
+    state.rounds++;
+    if (state.still >= 3) {
+      state.running = false; state.status = "done";
+      state.message = "已到底，共收集 " + total + " 条，已回传 FavClear";
+      render(); return;
+    }
+    if (state.rounds >= 400) {
+      state.running = false; state.status = "done";
+      state.message = "已达滚动上限，共收集 " + total + " 条";
+      render(); return;
+    }
+    window.scrollBy(0, Math.round(window.innerHeight * 0.85));
+    var scrollers = document.querySelectorAll("div");
+    for (var i = 0; i < scrollers.length; i++) {
+      var el = scrollers[i];
+      if (el.scrollHeight > el.clientHeight + 200 && el.clientHeight > window.innerHeight * 0.5) {
+        el.scrollTop += Math.round(el.clientHeight * 0.85);
+      }
+    }
+    state.message = "正在收集…已找到 " + total + " 条（第 " + state.rounds + " 轮）";
+    render();
+    setTimeout(scrollStep, 900 + Math.random() * 700);
+  }
+  var panel = null;
+  function render() {
+    if (!panel) return;
+    var el = panel.querySelector(".fc-msg");
+    if (el) el.textContent = state.message || "登录后进入「我的收藏」，点开始收集";
+    var btn = panel.querySelector(".fc-start");
+    if (btn) btn.textContent = state.running ? "停止收集" : "开始收集";
+  }
+  function mount() {
+    if (!document.body || document.getElementById("favclear-panel")) return;
+    panel = document.createElement("div");
+    panel.id = "favclear-panel";
+    panel.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:2147483647;background:#14263e;color:#fff;border-radius:14px;padding:16px 18px;width:280px;font-family:sans-serif;box-shadow:0 12px 32px rgba(0,0,0,.35)";
+    panel.innerHTML = "<div style='font-weight:700;font-size:15px;margin-bottom:6px'>★ 吃灰清仓 FavClear</div>" +
+      "<div class='fc-msg' style='font-size:13px;line-height:1.6;opacity:.9;margin-bottom:12px'>登录后进入「我的收藏」，点开始收集</div>" +
+      "<button class='fc-start' style='width:100%;padding:10px;border:none;border-radius:9px;background:#f5b921;color:#2b1f00;font-weight:700;font-size:14px;cursor:pointer'>开始收集</button>" +
+      "<a href='https://www.douyin.com/user/self?showTab=favorite_collection' style='display:block;text-align:center;margin-top:10px;color:#f5b921;font-size:13px;text-decoration:none'>去我的收藏页 →</a>";
+    document.body.appendChild(panel);
+    panel.querySelector(".fc-start").addEventListener("click", function () {
+      if (state.running) {
+        state.running = false; state.status = "stopped";
+        state.message = "已停止，已收集 " + Object.keys(state.seen).length + " 条";
+        render(); return;
+      }
+      state.running = true; state.status = "running"; state.still = 0; state.rounds = 0;
+      state.message = "正在收集…";
+      render(); scrollStep();
+    });
+    render();
+  }
+  window.__favclearDouyin = {
+    drain: function () {
+      var items = state.queue; state.queue = [];
+      return JSON.stringify({ items: items, status: state.status, message: state.message, total: Object.keys(state.seen).length });
+    }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
+  else mount();
+  setInterval(mount, 2000);
+})();
+"###;
+
+/// 桌面端打开抖音官方网页收集窗口（独立登录态目录，不给远程页面任何 IPC 权限）。
+#[tauri::command]
+fn open_douyin_collector(app: AppHandle) -> Result<Value, String> {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = &app;
+        return Err("安卓端暂不支持应用内抖音收集，请用下方粘贴分享链接导入".to_string());
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        if let Some(win) = app.get_webview_window("douyin") {
+            let _ = win.show();
+            let _ = win.set_focus();
+            return Ok(json!({ "ok": true, "reused": true }));
+        }
+        let profile = app_file(&app, "douyin-profile")?;
+        let url: tauri::Url = "https://www.douyin.com/user/self?showTab=favorite_collection"
+            .parse()
+            .map_err(|e| format!("抖音地址无效: {e}"))?;
+        tauri::WebviewWindowBuilder::new(&app, "douyin", tauri::WebviewUrl::External(url))
+            .title("抖音收藏收集 · 吃灰清仓 FavClear")
+            .inner_size(1180.0, 820.0)
+            .user_agent(UA)
+            .data_directory(profile)
+            .initialization_script(DOUYIN_COLLECTOR_JS)
+            .build()
+            .map_err(|e| format!("打开抖音收集窗口失败: {e}"))?;
+        Ok(json!({ "ok": true, "reused": false }))
+    }
+}
+
+/// 主窗口轮询取回抖音收集结果（eval 读页面队列，远程页面无 IPC）。
+#[tauri::command]
+async fn douyin_drain(app: AppHandle) -> Result<Value, String> {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        let _ = &app;
+        return Ok(json!({ "open": false, "items": [], "status": "unsupported" }));
+    }
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let win = match app.get_webview_window("douyin") {
+            Some(w) => w,
+            None => return Ok(json!({ "open": false, "items": [], "status": "closed" })),
+        };
+        let (tx, rx) = std::sync::mpsc::channel::<String>();
+        win.eval_with_callback(
+            "window.__favclearDouyin ? window.__favclearDouyin.drain() : JSON.stringify({items:[],status:'loading',message:'页面加载中…',total:0})",
+            move |result| {
+                let _ = tx.send(result);
+            },
+        )
+        .map_err(|e| format!("读取抖音收集结果失败: {e}"))?;
+        let raw = tauri::async_runtime::spawn_blocking(move || {
+            rx.recv_timeout(std::time::Duration::from_secs(3))
+                .unwrap_or_else(|_| "{}".to_string())
+        })
+        .await
+        .map_err(|e| format!("读取抖音收集结果失败: {e}"))?;
+        // eval 返回值是 JSON 编码的字符串，drain 本身又返回 JSON 字符串，需解两层
+        let inner: String = serde_json::from_str(&raw).unwrap_or(raw);
+        let mut parsed: Value = serde_json::from_str(&inner).unwrap_or_else(|_| json!({}));
+        if let Some(obj) = parsed.as_object_mut() {
+            obj.insert("open".to_string(), json!(true));
+        }
+        Ok(parsed)
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -390,7 +742,12 @@ pub fn run() {
             import_folder,
             open_video,
             save_state,
-            load_state
+            load_state,
+            fetch_meta,
+            ai_chat,
+            resolve_douyin,
+            open_douyin_collector,
+            douyin_drain
         ])
         .run(tauri::generate_context!())
         .expect("error while running FavClear");
