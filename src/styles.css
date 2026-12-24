@@ -254,3 +254,41 @@ input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--yellow-d
 .modal-title { font-size: 18px; font-weight: 700; }
 .modal .card-text { margin-bottom: 20px; }
 .modal-actions { justify-content: flex-end; }
+
+/* ---------- 移动端（安卓）：单列、触控尺寸、安全区 ---------- */
+body.mobile .titlebar { display: none; }
+body.mobile .scroll {
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 720px) {
+  main, .hero { padding-left: 18px; padding-right: 18px; }
+  .hero { flex-direction: column; align-items: stretch; gap: 22px; padding-top: 26px; padding-bottom: 20px; }
+  .hero h1 { font-size: 30px; }
+  .hero-stats { gap: 28px; }
+  .stat-num { font-size: 34px; }
+  .bar { width: 130px; }
+  .step-head { flex-wrap: wrap; gap: 6px 12px; }
+  .card { padding: 18px 16px; }
+  .btn { min-height: 46px; padding: 12px 18px; }
+  .btn-small { min-height: 42px; padding: 10px 14px; }
+  .input { font-size: 16px; min-height: 48px; } /* 16px 防安卓 WebView 聚焦缩放 */
+  .row-input .btn { flex: 0 0 auto; }
+  .qr-box { flex-direction: column; align-items: stretch; gap: 16px; }
+  .qr-svg { width: 220px; height: 220px; margin: 0 auto; }
+  .qr-side { text-align: center; }
+  .qr-side .row { justify-content: center; }
+  #btn-qr-open-app { width: 100%; margin-bottom: 12px; }
+  #btn-login, #btn-import-folders { width: 100%; }
+  .folder-row { padding: 14px 4px; min-height: 52px; }
+  input[type="checkbox"] { width: 20px; height: 20px; }
+  .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; -webkit-overflow-scrolling: touch; }
+  .chip { flex: 0 0 auto; min-height: 40px; }
+  .item { flex-wrap: wrap; gap: 12px; padding: 12px; }
+  .item-cover { width: 104px; height: 59px; }
+  .item-actions { width: 100%; }
+  .item-actions .btn { flex: 1; }
+  .toast { width: calc(100vw - 32px); justify-content: center; bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .modal { padding: 22px 20px; }
+}
