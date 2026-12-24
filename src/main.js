@@ -14,7 +14,22 @@
     });
   }
 
-  /* ---------- 窗口控制（自定义标题栏） ---------- */
+  /* ---------- 平台判断（安卓隐藏标题栏、现在看唤起 App） ---------- */
+  var isMobile = false;
+  var loginUrl = "";
+  function openExternal(url) {
+    if (tauri.opener && tauri.opener.openUrl) return tauri.opener.openUrl(url);
+    return Promise.reject(new Error("opener unavailable"));
+  }
+  invoke("platform").then(function (r) {
+    isMobile = r && (r.os === "android" || r.os === "ios");
+    if (isMobile) {
+      document.body.classList.add("mobile");
+      $("qr-hint").textContent = "点下面按钮去 B站 App 里确认登录，不用扫自己屏幕的码。";
+    }
+  }).catch(function () {});
+
+  /* ---------- 窗口控制（自定义标题栏，仅桌面） ---------- */
   var win = tauri.window && tauri.window.getCurrentWindow ? tauri.window.getCurrentWindow() : null;
   if (win) {
     $("win-min").addEventListener("click", function () { win.minimize(); });
@@ -218,11 +233,24 @@
     if (!it) return;
     var act = btn.getAttribute("data-act");
     if (act === "open") {
-      invoke("open_video", { bvid: bvid }).then(function () {
+      var markOpened = function (msg) {
         if (it.status === "pending" || it.status === "kept") it.status = "opened";
         persist(); render();
-        toast("已在浏览器打开，算你看过了");
-      }).catch(function (err) { toast("打开失败：" + err); });
+        toast(msg);
+      };
+      if (isMobile) {
+        openExternal("bilibili://video/" + bvid).then(function () {
+          markOpened("已唤起 B站 App，算你看过了");
+        }).catch(function () {
+          openExternal("https://www.bilibili.com/video/" + bvid).then(function () {
+            markOpened("已用网页打开，算你看过了");
+          }).catch(function (err) { toast("打开失败：" + err); });
+        });
+      } else {
+        invoke("open_video", { bvid: bvid }).then(function () {
+          markOpened("已在浏览器打开，算你看过了");
+        }).catch(function (err) { toast("打开失败：" + err); });
+      }
     } else if (act === "keep") {
       it.status = "kept";
       it.keptUntil = nowSec() + 30 * 86400;
@@ -366,6 +394,8 @@
     $("qr-box").classList.remove("hidden");
     $("qr-status").textContent = "正在申请二维码…";
     invoke("qr_start").then(function (res) {
+      loginUrl = res.url || "";
+      $("btn-qr-open-app").classList.toggle("hidden", !isMobile);
       $("qr-svg").innerHTML = res.svg;
       $("qr-status").textContent = "等待扫码…";
       stopPoll();
@@ -393,6 +423,10 @@
     });
   }
   $("btn-login").addEventListener("click", startLogin);
+  $("btn-qr-open-app").addEventListener("click", function () {
+    if (!loginUrl) { toast("二维码还没准备好，稍等一下"); return; }
+    openExternal(loginUrl).catch(function () { toast("唤起 B站 App 失败，请用另一台设备扫码"); });
+  });
   $("btn-qr-refresh").addEventListener("click", function () { stopPoll(); startLogin(); });
   $("btn-qr-cancel").addEventListener("click", function () {
     stopPoll();
