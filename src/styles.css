@@ -1,0 +1,74 @@
+:root {
+  --bg: #faf7f0;
+  --ink: #16283f;
+  --muted: #6b7a8d;
+  --line: #e3ddd0;
+  --yellow: #f5b921;
+  --green: #2e9e5b;
+  --red: #d64541;
+  --card: #ffffff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+}
+.topbar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 32px; border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; gap: 14px; align-items: center; }
+.brand .star { color: var(--yellow); font-size: 34px; line-height: 1; }
+.brand h1 { margin: 0; font-size: 22px; letter-spacing: .02em; }
+.brand h1 span { color: var(--muted); font-weight: 500; }
+.brand p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.mini-stats { display: flex; gap: 32px; text-align: right; }
+.mini-stats strong { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.mini-stats small { color: var(--muted); font-size: 12px; }
+main { max-width: 920px; margin: 0 auto; padding: 8px 32px 32px; }
+.step { padding: 24px 0; border-bottom: 1px solid var(--line); }
+.step-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; }
+.step-head span { font-size: 11px; letter-spacing: .18em; color: var(--muted); }
+.step-head h2 { margin: 0; font-size: 17px; }
+.step-head p { margin: 0 0 0 auto; color: var(--muted); font-size: 13px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+button {
+  border: 1px solid var(--ink); background: var(--card); color: var(--ink);
+  padding: 9px 18px; font-size: 14px; border-radius: 4px; cursor: pointer;
+}
+button:hover { background: #f1ecdf; }
+button.primary { background: var(--ink); color: #fff; }
+button.primary:hover { background: #22395a; }
+button.ghost { border-color: var(--line); color: var(--muted); }
+input[type="url"] {
+  flex: 1 1 320px; padding: 9px 12px; font-size: 14px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--ink);
+}
+.hint { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+#log {
+  margin: 16px 0 0; padding: 14px 16px; height: 150px; overflow: auto;
+  background: var(--card); border: 1px solid var(--line); border-radius: 4px;
+  font: 12.5px/1.7 Consolas, "Courier New", monospace; white-space: pre-wrap; word-break: break-all;
+}
+.items { list-style: none; margin: 0; padding: 0; }
+.items li {
+  display: flex; gap: 14px; align-items: center;
+  padding: 10px 0; border-bottom: 1px solid var(--line);
+}
+.items img {
+  width: 96px; height: 54px; object-fit: cover; border-radius: 3px;
+  background: #ece5d5; flex: none;
+}
+.items .meta { min-width: 0; }
+.items .title {
+  font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.items .sub { color: var(--muted); font-size: 12px; margin-top: 3px; }
+.items .check { color: var(--green); font-weight: 700; margin-left: auto; flex: none; }
+.empty { color: var(--muted); font-size: 14px; }
+footer {
+  max-width: 920px; margin: 0 auto; padding: 0 32px 28px;
+  color: var(--muted); font-size: 12px; line-height: 1.7;
+}
