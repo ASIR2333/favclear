@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>吃灰清仓 FavClear</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -57,13 +57,14 @@
         <div class="card" id="login-card">
           <div id="login-out">
             <div class="card-title">扫码登录 B站账号 <span class="tag">推荐</span></div>
-            <p class="card-text">登录后直接列出你的全部收藏夹，包括私密的，不用找链接、不用改公开。扫码走 B站官方登录，FavClear 不接触你的密码；登录态只存在这台电脑上，可随时退出清除。</p>
+            <p class="card-text">登录后直接列出你的全部收藏夹，包括私密的，不用找链接、不用改公开。扫码走 B站官方登录，FavClear 不接触你的密码；登录态只存在这台设备上，可随时退出清除。</p>
             <button id="btn-login" class="btn btn-primary">扫码登录 B站账号</button>
             <div id="qr-box" class="qr-box hidden">
               <div id="qr-svg" class="qr-svg"></div>
               <div class="qr-side">
                 <div id="qr-status" class="qr-status">等待扫码…</div>
-                <p class="card-text">用 B站 App 扫一扫，确认登录。</p>
+                <p class="card-text" id="qr-hint">用 B站 App 扫一扫，确认登录。</p>
+                <button id="btn-qr-open-app" class="btn btn-dark hidden">在 B站 App 中打开登录链接</button>
                 <div class="row">
                   <button id="btn-qr-refresh" class="btn btn-ghost">重新获取二维码</button>
                   <button id="btn-qr-cancel" class="btn btn-text">取消</button>
@@ -141,7 +142,7 @@
       </section>
 
       <footer class="foot">
-        吃灰清仓 FavClear · 数据只存在这台电脑 · 扫码走 B站官方登录，不接触密码 · 抖音收藏后续支持
+        吃灰清仓 FavClear · 数据只存在这台设备 · 扫码走 B站官方登录，不接触密码 · 抖音收藏后续支持
       </footer>
     </main>
   </div>
